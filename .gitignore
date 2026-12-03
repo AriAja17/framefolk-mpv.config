@@ -1,0 +1,14 @@
+node_modules/
+target/
+dist/
+.DS_Store
+*.log
+
+# Framefolk rule: internal docs are local-only.
+# Only README.md and application source are pushed to the repository.
+AGENTS.md
+CONTRIBUTING.md
+CHANGELOG.md
+docs/
+.github/workflows/docs-sync.yml
+.husky/

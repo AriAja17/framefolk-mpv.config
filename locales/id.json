@@ -1,0 +1,23 @@
+{
+  "app.name": "Framefolk",
+  "app.tagline": "Great picture and sound, made simple.",
+  "app.description": "Pendamping pengaturan mpv yang ramah.",
+  "wizard.welcome": "Mari siapkan mpv sesuai komputermu.",
+  "wizard.detecting": "Sedang memeriksa perangkatmu...",
+  "wizard.screen.title": "Layarmu termasuk HDR atau SDR?",
+  "wizard.screen.sdr": "SDR biasa",
+  "wizard.screen.hdr": "HDR",
+  "wizard.audio.title": "Kamu pakai apa untuk mendengar?",
+  "wizard.audio.headphones": "Headphone / IEM",
+  "wizard.audio.speakers": "Speaker surround",
+  "wizard.language.title": "Bahasa subtitle favoritmu?",
+  "wizard.priority.title": "Prioritas utama?",
+  "wizard.priority.quality": "Kualitas gambar terbaik",
+  "wizard.priority.battery": "Lebih hemat baterai",
+  "preview.title": "Ini yang akan kami atur.",
+  "preview.details": "Lihat detail teknis",
+  "apply.button": "Terapkan",
+  "apply.success": "Selesai. Tutup dan buka lagi mpv agar aktif.",
+  "restore.button": "Kembalikan pengaturan lama",
+  "error.detection": "Kami tidak yakin dengan hasil deteksi. Bantu jawab beberapa pertanyaan."
+}

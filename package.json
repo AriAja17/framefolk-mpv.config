@@ -1,0 +1,16 @@
+{
+  "name": "framefolk-mpv",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A friendly setup companion for mpv.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "docs:sync": "node scripts/sync-docs.mjs",
+    "docs:watch": "node scripts/watch-docs.mjs",
+    "prepare": "husky || true"
+  },
+  "devDependencies": {
+    "husky": "^9.0.0"
+  }
+}
