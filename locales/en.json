@@ -19,5 +19,11 @@
   "apply.button": "Apply",
   "apply.success": "Done. Close and reopen mpv to activate.",
   "restore.button": "Restore previous settings",
-  "error.detection": "We are not sure about the detection. Please answer a few questions."
+  "error.detection": "We are not sure about the detection. Please answer a few questions.",
+  "wizard.start": "Start",
+  "wizard.next": "Continue",
+  "wizard.back": "Back",
+  "wizard.default.title": "Make this setup the default when mpv opens",
+  "wizard.subtitle.title": "Subtitle file (optional)",
+  "apply.working": "Working..."
 }

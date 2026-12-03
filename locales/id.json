@@ -19,5 +19,11 @@
   "apply.button": "Terapkan",
   "apply.success": "Selesai. Tutup dan buka lagi mpv agar aktif.",
   "restore.button": "Kembalikan pengaturan lama",
-  "error.detection": "Kami tidak yakin dengan hasil deteksi. Bantu jawab beberapa pertanyaan."
+  "error.detection": "Kami tidak yakin dengan hasil deteksi. Bantu jawab beberapa pertanyaan.",
+  "wizard.start": "Mulai",
+  "wizard.next": "Lanjut",
+  "wizard.back": "Kembali",
+  "wizard.default.title": "Jadikan pengaturan ini default saat mpv dibuka",
+  "wizard.subtitle.title": "File subtitle (opsional)",
+  "apply.working": "Memproses..."
 }
