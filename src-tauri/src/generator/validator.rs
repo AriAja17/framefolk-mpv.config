@@ -30,7 +30,10 @@ pub fn validate(config_path: &Path) -> ValidationReport {
         Ok(p) => p,
         Err(e) => {
             messages.push(format!("mpv: {} (validation skipped)", e));
-            return ValidationReport { ok: false, messages };
+            return ValidationReport {
+                ok: false,
+                messages,
+            };
         }
     };
 
@@ -47,7 +50,10 @@ pub fn validate(config_path: &Path) -> ValidationReport {
         Err(e) => messages.push(format!("mpv --version error: {}", e)),
     }
 
-    let config_dir = config_path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let config_dir = config_path
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_default();
     match Command::new(&mpv)
         .arg(format!("--config-dir={}", config_dir.display()))
         .arg("--profile=help")
@@ -62,6 +68,8 @@ pub fn validate(config_path: &Path) -> ValidationReport {
         Err(e) => messages.push(format!("config check error: {}", e)),
     }
 
-    let ok = messages.iter().any(|m| m.starts_with("mpv ") || m.contains("mpv "));
+    let ok = messages
+        .iter()
+        .any(|m| m.starts_with("mpv ") || m.contains("mpv "));
     ValidationReport { ok, messages }
 }

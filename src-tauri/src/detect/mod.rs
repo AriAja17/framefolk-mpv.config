@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod mock;
 #[cfg(target_os = "windows")]
 mod windows;

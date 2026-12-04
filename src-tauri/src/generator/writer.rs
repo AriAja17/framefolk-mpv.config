@@ -32,7 +32,8 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     let tmp = path.with_extension(format!("tmp-{}", Local::now().timestamp()));
     {
         let mut file = fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        file.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
+        file.write_all(content.as_bytes())
+            .map_err(|e| e.to_string())?;
         file.sync_all().map_err(|e| e.to_string())?;
     }
     if path.exists() {

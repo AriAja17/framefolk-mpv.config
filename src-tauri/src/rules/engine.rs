@@ -34,7 +34,9 @@ fn screen_is_hdr(hw: &HardwareProfile, answers: &WizardAnswers) -> bool {
 }
 
 fn matches(when: &Value, hw: &HardwareProfile, answers: &WizardAnswers) -> bool {
-    let Some(map) = when.as_object() else { return true };
+    let Some(map) = when.as_object() else {
+        return true;
+    };
     for (key, value) in map {
         let ok = match key.as_str() {
             "gpu_vendor" => value.as_str() == Some(hw.gpu.vendor.as_str()),
@@ -53,7 +55,9 @@ fn matches(when: &Value, hw: &HardwareProfile, answers: &WizardAnswers) -> bool 
                 };
                 value.as_str() == Some(actual)
             }
-            "subtitle_file_selected" => value.as_bool().unwrap_or(false) == answers.subtitle_file.is_some(),
+            "subtitle_file_selected" => {
+                value.as_bool().unwrap_or(false) == answers.subtitle_file.is_some()
+            }
             _ => true,
         };
         if !ok {
@@ -104,7 +108,11 @@ fn render_profile(profile: &GeneratedProfile) -> String {
 
 pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
     let rules = load_rules();
-    let list = rules.get("rules").and_then(Value::as_array).cloned().unwrap_or_default();
+    let list = rules
+        .get("rules")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let main_id = primary_id(hw, answers);
 
     let mut primary_options = BTreeMap::new();
@@ -125,8 +133,12 @@ pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
                     .map(|p| p.to_string_lossy().replace('\\', "/"))
                     .unwrap_or_default();
                 for value in opts.values_mut() {
-                    if value == "REPLACE_WITH_SELECTED_SUBTITLE" { *value = normalized.clone(); }
-                    if value == "REPLACE_WITH_FONT_DIRECTORY" { *value = font_dir.clone(); }
+                    if value == "REPLACE_WITH_SELECTED_SUBTITLE" {
+                        *value = normalized.clone();
+                    }
+                    if value == "REPLACE_WITH_FONT_DIRECTORY" {
+                        *value = font_dir.clone();
+                    }
                 }
             }
             subs_options = Some(opts);
@@ -140,10 +152,8 @@ pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
         }
     }
 
-    if let Some(lang) = &answers.subtitle_language {
-        if !lang.is_empty() {
-            primary_options.insert("slang".into(), lang.clone());
-        }
+    if !answers.subtitle_language.is_empty() {
+        primary_options.insert("slang".into(), answers.subtitle_language.clone());
     }
 
     let mut profiles = vec![GeneratedProfile {
