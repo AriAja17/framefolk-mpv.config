@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "comment": "Canonical rule set. JSON is valid YAML 1.2, so no parser dependency is needed. Edit this file, then run npm run docs:sync.",
+  "rules": [
+    {
+      "id": "auto-generic",
+      "description": "Generic GPU fallback: sensible video defaults when no specific GPU rule applies.",
+      "when": {},
+      "options": {
+        "vo": "gpu-next",
+        "tone-mapping": "bt.2446a",
+        "hdr-compute-peak": "auto"
+      }
+    },
+    {
+      "id": "auto-intel-sdr",
+      "description": "Intel GPU with an SDR panel: tone-map HDR10 to BT.709/gamma2.2 in mpv.",
+      "when": { "gpu_vendor": "Intel", "display_hdr": false },
+      "options": {
+        "vo": "gpu-next",
+        "gpu-api": "d3d11",
+        "hwdec": "d3d11va",
+        "target-colorspace-hint": "yes",
+        "target-colorspace-hint-mode": "target",
+        "target-prim": "bt.709",
+        "target-trc": "gamma2.2",
+        "tone-mapping": "bt.2446a",
+        "hdr-compute-peak": "auto",
+        "ao": "wasapi",
+        "audio-exclusive": "yes",
+        "audio-channels": "stereo",
+        "alang": "jpn,eng",
+        "slang": "eng,ind"
+      }
+    },
+    {
+      "id": "auto-hdr-display",
+      "description": "Genuine HDR-capable panel: let mpv signal HDR to the display.",
+      "when": { "display_hdr": true },
+      "options": {
+        "vo": "gpu-next",
+        "gpu-api": "d3d11",
+        "target-colorspace-hint": "auto",
+        "target-colorspace-hint-mode": "target",
+        "tone-mapping": "bt.2446a",
+        "hdr-compute-peak": "auto"
+      }
+    },
+    {
+      "id": "auto-headphones",
+      "description": "Headphones or IEM: force stereo output and exclusive audio access where available.",
+      "when": { "audio_device": "headphones" },
+      "options": {
+        "audio-channels": "stereo",
+        "audio-exclusive": "yes"
+      }
+    },
+    {
+      "id": "auto-quality",
+      "description": "Quality priority: keep default scaling and dithering, enable per-frame HDR peak detection.",
+      "when": { "priority": "quality" },
+      "options": {
+        "hdr-compute-peak": "auto",
+        "tone-mapping": "bt.2446a"
+      }
+    },
+    {
+      "id": "auto-battery",
+      "description": "Battery priority: use mpv's builtin fast profile. Quality is visibly lower.",
+      "when": { "priority": "battery" },
+      "options": {
+        "profile": "fast"
+      }
+    },
+    {
+      "id": "auto-subs-file",
+      "description": "External subtitle file chosen by the user, with its font directory.",
+      "when": { "subtitle_file_selected": true },
+      "options": {
+        "sub-file": "REPLACE_WITH_SELECTED_SUBTITLE",
+        "sub-fonts-dir": "REPLACE_WITH_FONT_DIRECTORY"
+      }
+    }
+  ]
+}

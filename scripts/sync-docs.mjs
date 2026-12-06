@@ -211,6 +211,20 @@ export function syncDocs() {
   }
 
   const changed = [];
+
+  // Keep the committed embedded copy in sync with the canonical rules.
+  // src-tauri/rules.yaml is include_str!()-ed into the binary, so a stale copy
+  // would make packaged builds silently use old rules.
+  const rulesCanonical = read('docs/canonical/rules.yaml');
+  const rulesVendored = path.join(ROOT, 'src-tauri', 'rules.yaml');
+  if (rulesCanonical && fs.existsSync(path.dirname(rulesVendored))) {
+    const previousRules = fs.existsSync(rulesVendored) ? fs.readFileSync(rulesVendored, 'utf8') : null;
+    if (previousRules !== rulesCanonical) {
+      fs.writeFileSync(rulesVendored, rulesCanonical, 'utf8');
+      changed.push('src-tauri/rules.yaml');
+    }
+  }
+
   if (writeGenerated('README.md', generateReadme(brand, product))) changed.push('README.md');
   if (writeGenerated('CHANGELOG.md', generateChangelog(decisions))) changed.push('CHANGELOG.md');
   if (writeGenerated('docs/generated/INDEX.md', generateIndex(canonicalFiles))) changed.push('docs/generated/INDEX.md');

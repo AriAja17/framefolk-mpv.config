@@ -25,5 +25,15 @@
   "wizard.back": "Kembali",
   "wizard.default.title": "Jadikan pengaturan ini default saat mpv dibuka",
   "wizard.subtitle.title": "File subtitle (opsional)",
-  "apply.working": "Memproses..."
+  "apply.working": "Memproses...",
+  "wizard.questions.title": "Beberapa pertanyaan",
+  "wizard.questions.lead": "Jawabanmu lebih penting dari hasil deteksi.",
+  "detect.title": "Hasil deteksi",
+  "detect.gpu": "Kartu grafis",
+  "detect.screen": "Layar",
+  "detect.panel": "Panel",
+  "detect.mpv": "mpv",
+  "preview.options": "opsi",
+  "apply.success.lead": "Pengaturan sudah disimpan dengan backup.",
+  "restore.none": "Tidak ada backup."
 }

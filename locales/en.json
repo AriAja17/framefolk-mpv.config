@@ -25,5 +25,15 @@
   "wizard.back": "Back",
   "wizard.default.title": "Make this setup the default when mpv opens",
   "wizard.subtitle.title": "Subtitle file (optional)",
-  "apply.working": "Working..."
+  "apply.working": "Working...",
+  "wizard.questions.title": "A few questions",
+  "wizard.questions.lead": "Your answers matter more than the detection.",
+  "detect.title": "What we found",
+  "detect.gpu": "Graphics",
+  "detect.screen": "Screen",
+  "detect.panel": "Panel",
+  "detect.mpv": "mpv",
+  "preview.options": "options",
+  "apply.success.lead": "Settings were saved with a backup.",
+  "restore.none": "No backup found."
 }

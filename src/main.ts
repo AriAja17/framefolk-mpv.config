@@ -69,11 +69,11 @@ function detectionSummary(): string {
   const screen = hw.display?.hdr_capable ? "HDR" : "SDR";
   return `
     <div class="summary">
-      <strong>${esc(lang === "id" ? "Hasil deteksi" : "What we found")}</strong><br />
-      ${esc(lang === "id" ? "Kartu grafis" : "Graphics")}: ${esc(hw.gpu?.model)}<br />
-      ${esc(lang === "id" ? "Layar" : "Screen")}: ${esc(hw.display?.width)}×${esc(hw.display?.height)}, ${screen}<br />
-      ${esc(lang === "id" ? "Panel" : "Panel")}: ${esc(hw.display?.edid || "-")}<br />
-      ${esc(lang === "id" ? "mpv" : "mpv")}: ${esc(hw.mpv?.version)}
+      <strong>${esc(t("detect.title"))}</strong><br />
+      ${esc(t("detect.gpu"))}: ${esc(hw.gpu?.model)}<br />
+      ${esc(t("detect.screen"))}: ${esc(hw.display?.width)}×${esc(hw.display?.height)}, ${screen}<br />
+      ${esc(t("detect.panel"))}: ${esc(hw.display?.edid || "-")}<br />
+      ${esc(t("detect.mpv"))}: ${esc(hw.mpv?.version)}
     </div>
     ${hw.confident ? "" : `<div class="note">${esc(t("error.detection"))}</div>`}`;
 }
@@ -93,8 +93,8 @@ function stepWelcome(): string {
 function stepQuestions(): string {
   return `
     ${topbar()}${steps()}
-    <h1>${esc(lang === "id" ? "Beberapa pertanyaan" : "A few questions")}</h1>
-    <p class="lead">${esc(lang === "id" ? "Jawabanmu lebih penting dari hasil deteksi." : "Your answers matter more than the detection.")}</p>
+    <h1>${esc(t("wizard.questions.title"))}</h1>
+    <p class="lead">${esc(t("wizard.questions.lead"))}</p>
     ${detectionSummary()}
 
     <label class="field" for="screen">${esc(t("wizard.screen.title"))}</label>
@@ -134,7 +134,7 @@ function stepQuestions(): string {
 }
 
 function stepPreview(): string {
-  const profiles = (config?.profiles ?? []).map((p: any) => `<li>${esc(p.id)} — ${esc(Object.keys(p.options ?? {}).length)} ${esc(lang === "id" ? "opsi" : "options")}</li>`).join("");
+  const profiles = (config?.profiles ?? []).map((p: any) => `<li>${esc(p.id)} — ${esc(Object.keys(p.options ?? {}).length)} ${esc(t("preview.options"))}</li>`).join("");
   return `
     ${topbar()}${steps()}
     <h1>${esc(t("preview.title"))}</h1>
@@ -155,7 +155,7 @@ function stepDone(): string {
   return `
     ${topbar()}${steps()}
     <h1>${esc(t("apply.success"))}</h1>
-    <p class="lead">${esc(lang === "id" ? "Pengaturan sudah disimpan dengan backup." : "Settings were saved with a backup.")}</p>
+    <p class="lead">${esc(t("apply.success.lead"))}</p>
     <div class="actions">
       <button id="restore" class="secondary">${esc(t("restore.button"))}</button>
     </div>
@@ -206,7 +206,7 @@ function render(): void {
       const report: any = await invoke("apply_config", { config });
       message = (report.messages ?? []).join("\n");
       messageError = !report.ok;
-      step = 3;
+      if (report.ok) step = 3;
     } catch (e) { message = String(e); messageError = true; }
     busy = false; render();
   };
@@ -215,7 +215,7 @@ function render(): void {
   if (restore) restore.onclick = async () => {
     try {
       const lines: string[] = await invoke("rollback");
-      message = lines.join("\n") || (lang === "id" ? "Tidak ada backup." : "No backup found.");
+      message = lines.join("\n") || t("restore.none");
       messageError = false;
     } catch (e) { message = String(e); messageError = true; }
     render();

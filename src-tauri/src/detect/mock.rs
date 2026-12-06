@@ -29,3 +29,19 @@ pub fn detect_mock() -> HardwareProfile {
         note: "Mock profile. On non-Windows systems detection is not implemented yet.".into(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mock_profile_is_intel_sdr_1080p() {
+        let hw = detect_mock();
+        assert_eq!(hw.gpu.vendor, "Intel");
+        assert_eq!(hw.display.width, 1920);
+        assert_eq!(hw.display.height, 1080);
+        assert!(!hw.display.hdr_capable);
+        assert_eq!(hw.display.edid, "LEN40A9");
+        assert!(!hw.confident);
+    }
+}

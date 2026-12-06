@@ -1,12 +1,15 @@
 import { spawn } from 'node:child_process';
 
-const useShell = process.platform === 'win32';
 const children = [];
 
 function start(label, script) {
-  const child = spawn('npm', ['run', script], {
+  // Build the full command string and keep shell: true (required to run
+  // npm.cmd on Windows). Passing the whole string with no separate args
+  // avoids the DEP0190 deprecation warning. `script` is always an internal,
+  // fixed value, so there is no injection risk.
+  const child = spawn(`npm run ${script}`, {
     stdio: 'inherit',
-    shell: useShell,
+    shell: true,
   });
   children.push(child);
   child.on('exit', (code) => {

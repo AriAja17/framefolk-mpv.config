@@ -13,3 +13,4 @@ CHANGELOG.md
 docs/
 .github/workflows/docs-sync.yml
 .husky/
+.agent/
