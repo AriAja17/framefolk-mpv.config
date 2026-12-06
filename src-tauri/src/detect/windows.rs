@@ -4,7 +4,7 @@ use crate::model::*;
 use serde_json::Value;
 use std::process::Command;
 
-use super::edid::edid_hdr_capable;
+use super::edid::{edid_hdr_capable, edid_resolution};
 use super::vendor_from;
 
 fn powershell(script: &str) -> Option<String> {
@@ -44,6 +44,109 @@ fn edid_bytes() -> Option<Vec<u8>> {
     } else {
         Some(bytes)
     }
+}
+
+/// One active monitor, with its registry EDID if PowerShell could match it.
+struct MonitorEntry {
+    id: String,
+    name: String,
+    edid: Vec<u8>,
+}
+
+/// Parse the JSON emitted by `monitor_entries` (a single object or an array).
+fn parse_monitors(value: &Value) -> Vec<MonitorEntry> {
+    let items: Vec<&Value> = match value {
+        Value::Array(list) => list.iter().collect(),
+        Value::Object(_) => vec![value],
+        _ => Vec::new(),
+    };
+    items
+        .into_iter()
+        .filter_map(|item| {
+            let id = item.get("Id").and_then(Value::as_str)?.to_string();
+            let name = item
+                .get("Name")
+                .and_then(Value::as_str)
+                .filter(|name| !name.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| id.clone());
+            let edid = item
+                .get("Edid")
+                .and_then(Value::as_str)
+                .map(|text| {
+                    text.split(',')
+                        .filter_map(|b| b.trim().parse::<u8>().ok())
+                        .collect::<Vec<u8>>()
+                })
+                .unwrap_or_default();
+            Some(MonitorEntry { id, name, edid })
+        })
+        .collect()
+}
+
+/// Enumerate active monitors. Resolution and HDR capability come from each
+/// monitor's own EDID (best effort); `WmiMonitorID` supplies the identity.
+fn monitor_entries() -> Vec<MonitorEntry> {
+    let script = r#"$list = @(); Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorID -ErrorAction SilentlyContinue | ForEach-Object { $inst = [string]$_.InstanceName; $parts = $inst -split '\\'; $id = if ($parts.Length -ge 2) { $parts[1] } else { $inst }; $uid = if ($parts.Length -ge 3) { ($parts[2] -replace '_\d+$', '') } else { '' }; $edid = (Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Enum\DISPLAY\$id\$uid\Device Parameters" -Name EDID -ErrorAction SilentlyContinue).EDID; $name = ''; if ($_.UserFriendlyName) { $name = -join ($_.UserFriendlyName | Where-Object { $_ -ne 0 } | ForEach-Object { [char]$_ }) }; if (-not $name) { $name = $id }; $list += [pscustomobject]@{ Id = $inst; Name = $name; Edid = if ($edid) { ($edid -join ',') } else { '' } } }; ConvertTo-Json -InputObject @($list) -Compress -Depth 3"#;
+    match powershell(script) {
+        Some(out) => match serde_json::from_str::<Value>(&out) {
+            Ok(value) => parse_monitors(&value),
+            Err(_) => Vec::new(),
+        },
+        None => Vec::new(),
+    }
+}
+
+/// Build the display list. Falls back to the single detected display when the
+/// monitor enumeration is unavailable.
+fn detect_displays(width: u32, height: u32) -> Vec<DisplayInfo> {
+    let entries = monitor_entries();
+    if !entries.is_empty() {
+        return entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| {
+                let resolution = edid_resolution(&entry.edid).unwrap_or((width, height));
+                DisplayInfo {
+                    width: resolution.0,
+                    height: resolution.1,
+                    hdr_capable: edid_hdr_capable(&entry.edid),
+                    edid: entry.name.clone(),
+                    id: Some(entry.id.clone()),
+                    name: Some(entry.name.clone()),
+                    primary: Some(index == 0),
+                }
+            })
+            .collect();
+    }
+
+    let edid_name = powershell(
+        "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID | Select-Object -First 1 ManufacturerName,ProductCodeID | ConvertTo-Json -Compress",
+    )
+    .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+    .map(|v| {
+        let maker = bytes_to_string(v.get("ManufacturerName"));
+        let product = bytes_to_string(v.get("ProductCodeID"));
+        format!("{}{}", maker, product)
+    })
+    .unwrap_or_default();
+
+    let edid_data = edid_bytes();
+    let hdr_capable = edid_data.as_deref().map(edid_hdr_capable).unwrap_or(false);
+    let (width, height) = edid_data
+        .as_deref()
+        .and_then(edid_resolution)
+        .unwrap_or((width, height));
+
+    vec![DisplayInfo {
+        width,
+        height,
+        hdr_capable,
+        edid: edid_name,
+        id: None,
+        name: None,
+        primary: Some(true),
+    }]
 }
 
 /// Friendly names of the currently active audio render devices.
@@ -110,24 +213,19 @@ pub fn detect_windows() -> HardwareProfile {
             None => ("Unknown GPU".into(), 1920, 1080),
         };
 
-    let monitor_json = powershell(
-        "Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID | Select-Object -First 1 ManufacturerName,ProductCodeID | ConvertTo-Json -Compress",
-    );
-    let edid = match monitor_json.and_then(|s| serde_json::from_str::<Value>(&s).ok()) {
-        Some(v) => {
-            let maker = bytes_to_string(v.get("ManufacturerName"));
-            let product = bytes_to_string(v.get("ProductCodeID"));
-            format!("{}{}", maker, product)
-        }
-        None => String::new(),
-    };
+    let displays = detect_displays(width, height);
+    let display = displays.first().cloned().unwrap_or_else(|| DisplayInfo {
+        width,
+        height,
+        hdr_capable: false,
+        edid: String::new(),
+        id: None,
+        name: None,
+        primary: Some(true),
+    });
 
-    // HDR capability comes from the panel's own EDID descriptor, never from
-    // the OS toggle. If EDID cannot be read, capability stays unknown.
-    let edid_data = edid_bytes();
-    let hdr_capable = edid_data.as_deref().map(edid_hdr_capable).unwrap_or(false);
-    let note = if edid_data.is_some() {
-        "HDR capability was read from the panel EDID. The wizard always asks; your answer wins."
+    let note = if displays.iter().any(|d| !d.edid.is_empty()) {
+        "HDR capability was read from each panel's EDID. The wizard always asks; your answer wins."
             .to_string()
     } else {
         "EDID was not readable, so HDR capability is unknown. The wizard always asks; your answer wins."
@@ -157,12 +255,8 @@ pub fn detect_windows() -> HardwareProfile {
             vendor: vendor_from(&gpu_name),
             model: gpu_name,
         },
-        display: DisplayInfo {
-            width,
-            height,
-            hdr_capable,
-            edid,
-        },
+        display,
+        displays,
         audio: AudioInfo { kind: audio_kind },
         mpv: MpvInfo {
             version: mpv_version,
@@ -203,5 +297,39 @@ mod tests {
         let names = vec!["NVIDIA High Definition Audio".to_string()];
         assert_eq!(classify_audio(&names), ("headphones".to_string(), false));
         assert_eq!(classify_audio(&[]), ("headphones".to_string(), false));
+    }
+
+    #[test]
+    fn parse_monitors_accepts_single_object_and_array() {
+        let single = serde_json::json!({
+            "Id": "DISPLAY\\LEN40A9\\4&x_0",
+            "Name": "LEN40A9",
+            "Edid": "0,255,255"
+        });
+        let parsed = parse_monitors(&single);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].name, "LEN40A9");
+        assert_eq!(parsed[0].edid, vec![0u8, 255, 255]);
+
+        let array = serde_json::json!([
+            {"Id": "DISPLAY1", "Name": "", "Edid": ""},
+            {"Id": "DISPLAY2", "Name": "Second", "Edid": ""}
+        ]);
+        let parsed = parse_monitors(&array);
+        assert_eq!(parsed.len(), 2);
+        // Empty friendly name falls back to the identifier.
+        assert_eq!(parsed[0].name, "DISPLAY1");
+        assert_eq!(parsed[1].name, "Second");
+        assert!(parsed[0].edid.is_empty());
+    }
+
+    #[test]
+    #[ignore = "queries the live OS; run manually on Windows"]
+    fn live_detection_returns_at_least_one_display() {
+        let hw = detect_windows();
+        println!("displays: {:?}", hw.displays);
+        assert!(!hw.displays.is_empty());
+        assert_eq!(hw.display.width, hw.displays[0].width);
+        assert_eq!(hw.display.hdr_capable, hw.displays[0].hdr_capable);
     }
 }

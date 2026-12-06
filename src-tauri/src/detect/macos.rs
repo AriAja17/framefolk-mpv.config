@@ -73,16 +73,22 @@ pub fn detect_macos() -> HardwareProfile {
         }
     }
 
+    let display = DisplayInfo {
+        width,
+        height,
+        // No trustworthy simple HDR signal; wizard confirms.
+        hdr_capable: false,
+        edid: String::new(),
+        id: None,
+        name: None,
+        primary: Some(true),
+    };
+
     HardwareProfile {
         os: Os::Macos,
         gpu: GpuInfo { vendor, model },
-        display: DisplayInfo {
-            width,
-            height,
-            // No trustworthy simple HDR signal; wizard confirms.
-            hdr_capable: false,
-            edid: String::new(),
-        },
+        display: display.clone(),
+        displays: vec![display],
         // Conservative on macOS; wizard confirms.
         audio: AudioInfo {
             kind: "headphones".into(),

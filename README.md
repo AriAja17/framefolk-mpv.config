@@ -17,11 +17,14 @@ A second problem is that operating systems can report misleading signals. On the
 
 ## Scope
 
-- Detect GPU, display panel, audio device, and mpv version on Windows, Linux, and macOS.
-- Ask at most five plain-language questions.
+- Detect GPU, display panel(s), audio device, and mpv version on Windows, Linux, and macOS.
+- Ask plain-language questions with tiered starting presets (simple, balanced, quality) and audio presets (laptop, headphones, home theater).
+- Offer safe mode, subtitle preferences, and multi-monitor selection.
+- Import/merge the existing mpv configuration, preview it, copy it, and download it before applying.
 - Generate named mpv profiles plus hotkeys.
 - Offer an option to make one profile the default.
-- Back up existing config, write atomically, validate with mpv headless, and allow rollback.
+- Back up existing config, write atomically, validate with mpv headless, and allow rollback plus per-backup restore.
+- Export diagnostics as a JSON file.
 - Accept an external subtitle file and generate the matching `sub-file` / `sub-fonts-dir` profile.
 - Ship a bilingual interface: Indonesian and English.
 

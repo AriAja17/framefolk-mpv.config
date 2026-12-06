@@ -3,6 +3,7 @@ name = "framefolk"
 version = "0.1.0"
 edition = "2021"
 description = "A friendly setup companion for mpv."
+authors = ["AriLabs"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

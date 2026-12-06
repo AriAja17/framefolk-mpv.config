@@ -36,6 +36,26 @@ pub fn edid_hdr_capable(edid: &[u8]) -> bool {
     false
 }
 
+/// Native resolution from the first detailed timing descriptor (preferred
+/// mode) in a base EDID block. Returns `None` when the bytes are too short or
+/// the descriptor is not a timing descriptor.
+pub fn edid_resolution(edid: &[u8]) -> Option<(u32, u32)> {
+    if edid.len() < 72 {
+        return None;
+    }
+    // A detailed timing descriptor has a non-zero pixel clock (bytes 54-55).
+    if edid[54] == 0 && edid[55] == 0 {
+        return None;
+    }
+    let width = (((edid[58] as u32) >> 4) << 8) | edid[56] as u32;
+    let height = (((edid[61] as u32) >> 4) << 8) | edid[59] as u32;
+    if width == 0 || height == 0 {
+        None
+    } else {
+        Some((width, height))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,5 +100,28 @@ mod tests {
     #[test]
     fn short_edid_is_not_hdr() {
         assert!(!edid_hdr_capable(&vec![0u8; 64]));
+    }
+
+    #[test]
+    fn resolution_from_preferred_timing() {
+        // LEN40A9-style EDID first DTD: 1920x1080.
+        let mut edid = vec![0u8; 128];
+        edid[54] = 0x20;
+        edid[55] = 0x55;
+        edid[56] = 0x80;
+        edid[57] = 0xB8;
+        edid[58] = 0x70;
+        edid[59] = 0x38;
+        edid[60] = 0x24;
+        edid[61] = 0x40;
+        assert_eq!(edid_resolution(&edid), Some((1920, 1080)));
+    }
+
+    #[test]
+    fn resolution_none_for_short_or_zeroed_edid() {
+        assert_eq!(edid_resolution(&vec![0u8; 16]), None);
+        let mut edid = vec![0u8; 128];
+        edid[54] = 0xAA; // non-zero pixel clock but zero active pixels
+        assert_eq!(edid_resolution(&edid), None);
     }
 }

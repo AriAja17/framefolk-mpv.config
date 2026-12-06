@@ -48,6 +48,12 @@ body {
   margin-top: 2px;
 }
 
+.credit {
+  font-size: 11px;
+  color: #8a94a6;
+  margin-top: 2px;
+}
+
 .lang button {
   border: 1px solid #d7deea;
   background: #fff;
@@ -88,16 +94,73 @@ label.field {
   color: #344054;
 }
 
-select, input[type="text"], input[type="checkbox"] {
+select, input[type="text"], input[type="number"], input[type="checkbox"] {
   font: inherit;
 }
 
-select {
+select,
+input[type="text"],
+input[type="number"] {
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #d7deea;
   background: #fff;
+}
+
+.hint {
+  font-size: 12px;
+  color: #7a869a;
+  margin-top: 6px;
+  display: block;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 16px;
+}
+
+.check span {
+  display: block;
+}
+
+.existing {
+  margin-top: 18px;
+}
+
+.preview-block {
+  margin-top: 14px;
+  border: 1px solid #e2e8f2;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.backups {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+
+.backups li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #eef2f8;
+}
+
+.backups li:first-child {
+  border-top: 0;
 }
 
 .actions {
@@ -124,6 +187,11 @@ button.secondary {
   padding: 11px 18px;
   font-weight: 600;
   cursor: pointer;
+}
+
+button.small {
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .summary {

@@ -53,13 +53,9 @@ fn matches(when: &Value, hw: &HardwareProfile, answers: &WizardAnswers) -> bool 
         let ok = match key.as_str() {
             "gpu_vendor" => value.as_str() == Some(hw.gpu.vendor.as_str()),
             "display_hdr" => value.as_bool().unwrap_or(false) == screen_is_hdr(hw, answers),
-            "audio_device" => {
-                let actual = match answers.audio_device {
-                    AudioKind::Headphones => "headphones",
-                    AudioKind::Speakers => "speakers",
-                };
-                value.as_str() == Some(actual)
-            }
+            "audio_device" => value.as_str() == Some(answers.audio_device.as_str()),
+            "preset" => value.as_str() == Some(answers.preset.as_str()),
+            "safe_mode" => value.as_bool().unwrap_or(false) == answers.safe_mode,
             "priority" => {
                 let actual = match answers.priority {
                     Priority::Quality => "quality",
@@ -125,6 +121,61 @@ fn remap_windows_only(options: &mut BTreeMap<String, String>) {
     }
 }
 
+/// Keys that only make sense for the richer presets. `Simple` and safe mode
+/// remove them so the output stays minimal and conservative.
+const ADVANCED_VIDEO_KEYS: [&str; 9] = [
+    "gpu-api",
+    "hwdec",
+    "target-colorspace-hint-mode",
+    "target-prim",
+    "target-trc",
+    "hdr-compute-peak",
+    "dither-depth",
+    "deband",
+    "temporal-dither",
+];
+
+/// Enforce each preset tier after the rules have been merged. The rule file
+/// describes the tiers; this function guarantees the invariants ("simple" has
+/// the fewest options, "quality" enables the extra picture work) and prevents a
+/// hardware rule from quietly re-enabling a removed option.
+fn apply_preset(options: &mut BTreeMap<String, String>, preset: Preset) {
+    match preset {
+        Preset::Simple => {
+            for key in ADVANCED_VIDEO_KEYS {
+                options.remove(key);
+            }
+            options.insert("vo".into(), "gpu".into());
+            options.insert("tone-mapping".into(), "auto".into());
+            options.insert("target-colorspace-hint".into(), "no".into());
+        }
+        Preset::Balanced => {}
+        Preset::Quality => {
+            options.insert("vo".into(), "gpu-next".into());
+            options.insert("dither-depth".into(), "auto".into());
+            options.insert("deband".into(), "yes".into());
+            options
+                .entry("temporal-dither".into())
+                .or_insert_with(|| "yes".into());
+        }
+    }
+}
+
+/// Safe mode wins over preset and priority video rules. Audio and subtitle
+/// preferences are untouched because they live on different keys.
+fn apply_safe_mode(options: &mut BTreeMap<String, String>) {
+    for key in ADVANCED_VIDEO_KEYS {
+        options.remove(key);
+    }
+    options.remove("vo");
+    options.remove("tone-mapping");
+    options.remove("target-colorspace-hint");
+    options.insert("vo".into(), "gpu".into());
+    options.insert("hwdec".into(), "no".into());
+    options.insert("target-colorspace-hint".into(), "no".into());
+    options.insert("tone-mapping".into(), "auto".into());
+}
+
 fn render_profile(profile: &GeneratedProfile) -> String {
     let mut out = format!("[{}]\n", profile.id);
     if !profile.description.is_empty() {
@@ -185,8 +236,27 @@ pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
         }
     }
 
-    if !answers.subtitle_language.is_empty() {
-        primary_options.insert("slang".into(), answers.subtitle_language.clone());
+    let slang = answers.subtitle_language.trim();
+    if !slang.is_empty() {
+        primary_options.insert("slang".into(), slang.to_string());
+    }
+    if let Some(lang) = answers
+        .audio_language
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        primary_options.insert("alang".into(), lang.to_string());
+    }
+    if let Some(size) = answers.sub_font_size.filter(|size| *size > 0) {
+        primary_options.insert("sub-font-size".into(), size.to_string());
+    }
+
+    // Preset tier, then safe mode (safe mode wins over both preset and priority
+    // video rules). Audio/subtitle keys are untouched.
+    apply_preset(&mut primary_options, answers.preset);
+    if answers.safe_mode {
+        apply_safe_mode(&mut primary_options);
     }
 
     let mut profiles = vec![GeneratedProfile {
@@ -195,11 +265,11 @@ pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
         options: primary_options,
     }];
 
-    if subs_options.is_some() {
+    if let Some(options) = subs_options {
         profiles.push(GeneratedProfile {
             id: "auto-subs-file".into(),
             description: "External subtitle chosen in Framefolk".into(),
-            options: subs_options.unwrap(),
+            options,
         });
     }
 
@@ -212,6 +282,11 @@ pub fn build(hw: &HardwareProfile, answers: &WizardAnswers) -> GeneratedConfig {
     }
 
     let mut mpv_conf = String::from("# AUTO-GENERATED by Framefolk. Do not edit manually.\n\n");
+    if answers.safe_mode {
+        mpv_conf.push_str(
+            "# Safe mode: conservative video settings (no hardware decoding, no HDR signaling).\n\n",
+        );
+    }
     if answers.make_default {
         mpv_conf.push_str(&format!("profile={}\n\n", main_id));
     }
@@ -241,18 +316,23 @@ mod tests {
     use super::*;
 
     fn hw_intel_sdr() -> HardwareProfile {
+        let display = DisplayInfo {
+            width: 1920,
+            height: 1080,
+            hdr_capable: false,
+            edid: "LEN40A9".into(),
+            id: Some("DISPLAY1".into()),
+            name: Some("LEN40A9".into()),
+            primary: Some(true),
+        };
         HardwareProfile {
             os: Os::Windows,
             gpu: GpuInfo {
                 vendor: "Intel".into(),
                 model: "UHD Graphics 620".into(),
             },
-            display: DisplayInfo {
-                width: 1920,
-                height: 1080,
-                hdr_capable: false,
-                edid: "LEN40A9".into(),
-            },
+            display: display.clone(),
+            displays: vec![display],
             audio: AudioInfo {
                 kind: "headphones".into(),
             },
@@ -270,7 +350,12 @@ mod tests {
             screen: ScreenKind::Sdr,
             audio_device: AudioKind::Headphones,
             subtitle_language: "eng,ind".into(),
+            audio_language: Some("eng".into()),
+            sub_font_size: None,
             priority: Priority::Quality,
+            preset: Preset::Balanced,
+            safe_mode: false,
+            display_index: None,
             subtitle_file: None,
             make_default: false,
         }
@@ -379,7 +464,7 @@ mod tests {
         // packaged releases don't silently lose rules.
         let value: Value = serde_json::from_str(EMBEDDED_RULES).unwrap();
         let rules = value.get("rules").and_then(Value::as_array).unwrap();
-        assert_eq!(rules.len(), 7, "embedded should have all 7 rules");
+        assert_eq!(rules.len(), 13, "embedded should have all 13 rules");
         let ids: Vec<&str> = rules
             .iter()
             .filter_map(|r| r.get("id").and_then(Value::as_str))
@@ -388,9 +473,15 @@ mod tests {
             "auto-generic",
             "auto-intel-sdr",
             "auto-hdr-display",
-            "auto-headphones",
+            "preset-simple",
+            "preset-balanced",
+            "preset-quality",
+            "auto-audio-laptop",
+            "auto-audio-headphones",
+            "auto-audio-home-theater",
             "auto-quality",
             "auto-battery",
+            "safe-mode",
             "auto-subs-file",
         ] {
             assert!(ids.contains(&expected), "missing embedded rule {expected}");
@@ -410,5 +501,209 @@ mod tests {
     fn unknown_condition_key_does_not_match() {
         let when = serde_json::json!({ "not_a_real_key": true });
         assert!(!matches(&when, &hw_intel_sdr(), &base_answers()));
+    }
+
+    #[test]
+    fn preset_tiers_change_option_count() {
+        let hw = hw_intel_sdr();
+        let mut simple = base_answers();
+        simple.preset = Preset::Simple;
+        let mut balanced = base_answers();
+        balanced.preset = Preset::Balanced;
+        let mut quality = base_answers();
+        quality.preset = Preset::Quality;
+
+        let simple_opts = profile(&build(&hw, &simple), "auto-intel-sdr")
+            .options
+            .len();
+        let balanced_opts = profile(&build(&hw, &balanced), "auto-intel-sdr")
+            .options
+            .len();
+        let quality_opts = profile(&build(&hw, &quality), "auto-intel-sdr")
+            .options
+            .len();
+
+        assert!(
+            simple_opts < balanced_opts,
+            "simple ({simple_opts}) must have fewer options than balanced ({balanced_opts})"
+        );
+        assert!(
+            quality_opts > balanced_opts,
+            "quality ({quality_opts}) must have more options than balanced ({balanced_opts})"
+        );
+    }
+
+    #[test]
+    fn quality_preset_enables_gpu_next_and_dithering() {
+        let mut answers = base_answers();
+        answers.preset = Preset::Quality;
+        let config = build(&hw_intel_sdr(), &answers);
+        let main = profile(&config, "auto-intel-sdr");
+        assert_eq!(main.options.get("vo").map(String::as_str), Some("gpu-next"));
+        assert_eq!(main.options.get("deband").map(String::as_str), Some("yes"));
+        assert_eq!(
+            main.options.get("dither-depth").map(String::as_str),
+            Some("auto")
+        );
+    }
+
+    #[test]
+    fn simple_preset_is_safe_and_small() {
+        let mut answers = base_answers();
+        answers.preset = Preset::Simple;
+        let config = build(&hw_intel_sdr(), &answers);
+        let main = profile(&config, "auto-intel-sdr");
+        assert_eq!(main.options.get("vo").map(String::as_str), Some("gpu"));
+        assert_eq!(
+            main.options.get("tone-mapping").map(String::as_str),
+            Some("auto")
+        );
+        assert!(!main.options.contains_key("hwdec"));
+        assert!(!main.options.contains_key("gpu-api"));
+        assert!(!config.mpv_conf.contains("gpu-next"));
+    }
+
+    #[test]
+    fn safe_mode_overrides_quality_video() {
+        let mut answers = base_answers();
+        answers.preset = Preset::Quality;
+        answers.safe_mode = true;
+        let config = build(&hw_intel_sdr(), &answers);
+
+        assert!(config.mpv_conf.contains("hwdec=no"));
+        assert!(!config.mpv_conf.contains("gpu-next"));
+        assert!(!config.mpv_conf.contains("d3d11va"));
+        assert!(config.mpv_conf.contains("vo=gpu\n"));
+        assert!(config.mpv_conf.contains("target-colorspace-hint=no"));
+        assert!(config.mpv_conf.contains("Safe mode"));
+        // Audio preferences still apply in safe mode.
+        assert!(config.mpv_conf.contains("audio-channels=stereo"));
+    }
+
+    #[test]
+    fn subtitle_and_audio_preferences_are_emitted_only_when_set() {
+        let mut answers = base_answers();
+        answers.subtitle_language = "ind".into();
+        answers.audio_language = Some("jpn".into());
+        answers.sub_font_size = Some(48);
+        let config = build(&hw_intel_sdr(), &answers);
+        let main = profile(&config, "auto-intel-sdr");
+        assert_eq!(main.options.get("slang").map(String::as_str), Some("ind"));
+        assert_eq!(main.options.get("alang").map(String::as_str), Some("jpn"));
+        assert_eq!(
+            main.options.get("sub-font-size").map(String::as_str),
+            Some("48")
+        );
+
+        let mut empty = base_answers();
+        empty.subtitle_language = String::new();
+        empty.audio_language = Some("  ".into());
+        empty.sub_font_size = Some(0);
+        let config = build(&hw_intel_sdr(), &empty);
+        let main = profile(&config, "auto-intel-sdr");
+        assert!(!main.options.contains_key("slang"));
+        assert!(!main.options.contains_key("alang"));
+        assert!(!main.options.contains_key("sub-font-size"));
+    }
+
+    #[test]
+    fn audio_presets_are_distinct() {
+        let hw = hw_intel_sdr();
+
+        let mut laptop = base_answers();
+        laptop.audio_device = AudioKind::Laptop;
+        let laptop_conf = build(&hw, &laptop);
+        let laptop_main = profile(&laptop_conf, "auto-intel-sdr");
+        assert_eq!(
+            laptop_main
+                .options
+                .get("audio-channels")
+                .map(String::as_str),
+            Some("stereo")
+        );
+        assert!(!laptop_main.options.contains_key("audio-exclusive"));
+
+        let mut headphones = base_answers();
+        headphones.audio_device = AudioKind::Headphones;
+        let hp = build(&hw, &headphones);
+        let hp_main = profile(&hp, "auto-intel-sdr");
+        assert_eq!(
+            hp_main.options.get("audio-channels").map(String::as_str),
+            Some("stereo")
+        );
+        assert_eq!(
+            hp_main.options.get("audio-exclusive").map(String::as_str),
+            Some("yes")
+        );
+
+        let mut theater = base_answers();
+        theater.audio_device = AudioKind::HomeTheater;
+        let ht = build(&hw, &theater);
+        let ht_main = profile(&ht, "auto-intel-sdr");
+        assert_eq!(
+            ht_main.options.get("audio-channels").map(String::as_str),
+            Some("auto")
+        );
+        assert_eq!(
+            ht_main.options.get("audio-exclusive").map(String::as_str),
+            Some("yes")
+        );
+    }
+
+    #[test]
+    fn display_choice_changes_the_hdr_target_when_screen_is_unknown() {
+        let mut hw = hw_intel_sdr();
+        let mut hdr = hw.display.clone();
+        hdr.width = 3840;
+        hdr.hdr_capable = true;
+        hdr.edid = "HDRPANEL".into();
+        hw.displays = vec![hw.display.clone(), hdr];
+
+        let mut answers = base_answers();
+        answers.screen = ScreenKind::Unknown;
+
+        let first = crate::commands::select_display(hw.clone(), Some(0));
+        assert_eq!(build(&first, &answers).profiles[0].id, "auto-intel-sdr");
+
+        let second = crate::commands::select_display(hw, Some(1));
+        assert_eq!(build(&second, &answers).profiles[0].id, "auto-hdr-display");
+    }
+
+    #[test]
+    #[ignore = "requires mpv installed; run manually"]
+    fn preset_and_safe_mode_configs_validate_with_mpv() {
+        let hw = hw_intel_sdr();
+        let cases = [
+            ("simple", Preset::Simple, false),
+            ("balanced", Preset::Balanced, false),
+            ("quality", Preset::Quality, false),
+            ("safe", Preset::Quality, true),
+        ];
+        for (tag, preset, safe_mode) in cases {
+            let mut answers = base_answers();
+            answers.preset = preset;
+            answers.safe_mode = safe_mode;
+            let config = build(&hw, &answers);
+
+            let dir = std::env::temp_dir().join(format!(
+                "ff-validate-{tag}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("mpv.conf"), &config.mpv_conf).unwrap();
+            std::fs::write(dir.join("input.conf"), &config.input_conf).unwrap();
+
+            let report = crate::generator::validator::validate(&dir.join("mpv.conf"));
+            assert!(
+                report.ok,
+                "{tag} config failed validation: {:?}",
+                report.messages
+            );
+            std::fs::remove_dir_all(&dir).ok();
+        }
     }
 }

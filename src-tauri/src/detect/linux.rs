@@ -122,16 +122,21 @@ pub fn detect_linux() -> HardwareProfile {
     } else {
         "EDID not readable; HDR capability unknown. The wizard always asks; your answer wins."
     };
+    let display = DisplayInfo {
+        width,
+        height,
+        hdr_capable,
+        edid: String::new(),
+        id: None,
+        name: None,
+        primary: Some(true),
+    };
 
     HardwareProfile {
         os: Os::Linux,
         gpu: GpuInfo { vendor, model },
-        display: DisplayInfo {
-            width,
-            height,
-            hdr_capable,
-            edid: String::new(),
-        },
+        display: display.clone(),
+        displays: vec![display],
         // Conservative on Linux: not reliably distinguishable; wizard confirms.
         audio: AudioInfo {
             kind: "headphones".into(),

@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "description": "A friendly setup companion for mpv.",
+  "author": "AriLabs",
+  "contributors": ["AriLabs"],
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:frontend": "vite --host 127.0.0.1 --port 1420",

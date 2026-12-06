@@ -27,6 +27,7 @@
     "active": true,
     "targets": ["nsis"],
     "category": "Utility",
+    "publisher": "AriLabs",
     "shortDescription": "A friendly setup companion for mpv.",
     "longDescription": "Framefolk inspects your computer and writes a good mpv configuration. It backs up, writes atomically, validates with mpv headless, and can roll back.",
     "icon": [

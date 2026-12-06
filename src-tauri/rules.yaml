@@ -25,12 +25,7 @@
         "target-prim": "bt.709",
         "target-trc": "gamma2.2",
         "tone-mapping": "bt.2446a",
-        "hdr-compute-peak": "auto",
-        "ao": "wasapi",
-        "audio-exclusive": "yes",
-        "audio-channels": "stereo",
-        "alang": "jpn,eng",
-        "slang": "eng,ind"
+        "hdr-compute-peak": "auto"
       }
     },
     {
@@ -47,17 +42,64 @@
       }
     },
     {
-      "id": "auto-headphones",
+      "id": "preset-simple",
+      "description": "Simple preset: lightest, safest defaults with the fewest options.",
+      "when": { "preset": "simple" },
+      "options": {
+        "vo": "gpu",
+        "tone-mapping": "auto",
+        "target-colorspace-hint": "no"
+      }
+    },
+    {
+      "id": "preset-balanced",
+      "description": "Balanced preset: sensible defaults for most people.",
+      "when": { "preset": "balanced" },
+      "options": {}
+    },
+    {
+      "id": "preset-quality",
+      "description": "Quality preset: best picture options (gpu-next, dithering, debanding).",
+      "when": { "preset": "quality" },
+      "options": {
+        "vo": "gpu-next",
+        "dither-depth": "auto",
+        "deband": "yes",
+        "temporal-dither": "yes"
+      }
+    },
+    {
+      "id": "auto-audio-laptop",
+      "description": "Laptop speakers: stereo output, shared audio mode.",
+      "when": { "audio_device": "laptop" },
+      "options": {
+        "ao": "wasapi",
+        "audio-channels": "stereo"
+      }
+    },
+    {
+      "id": "auto-audio-headphones",
       "description": "Headphones or IEM: force stereo output and exclusive audio access where available.",
       "when": { "audio_device": "headphones" },
       "options": {
+        "ao": "wasapi",
         "audio-channels": "stereo",
         "audio-exclusive": "yes"
       }
     },
     {
+      "id": "auto-audio-home-theater",
+      "description": "Home theater: keep the source channel layout for surround and use exclusive output.",
+      "when": { "audio_device": "home_theater" },
+      "options": {
+        "ao": "wasapi",
+        "audio-channels": "auto",
+        "audio-exclusive": "yes"
+      }
+    },
+    {
       "id": "auto-quality",
-      "description": "Quality priority: keep default scaling and dithering, enable per-frame HDR peak detection.",
+      "description": "Quality priority: enable per-frame HDR peak detection and tone mapping.",
       "when": { "priority": "quality" },
       "options": {
         "hdr-compute-peak": "auto",
@@ -70,6 +112,17 @@
       "when": { "priority": "battery" },
       "options": {
         "profile": "fast"
+      }
+    },
+    {
+      "id": "safe-mode",
+      "description": "Safe mode: conservative video settings for crashing or artifact-prone playback.",
+      "when": { "safe_mode": true },
+      "options": {
+        "vo": "gpu",
+        "hwdec": "no",
+        "target-colorspace-hint": "no",
+        "tone-mapping": "auto"
       }
     },
     {

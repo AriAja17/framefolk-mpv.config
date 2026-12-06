@@ -2,18 +2,23 @@ use crate::generator::validator::find_mpv;
 use crate::model::*;
 
 pub fn detect_mock() -> HardwareProfile {
+    let display = DisplayInfo {
+        width: 1920,
+        height: 1080,
+        hdr_capable: false,
+        edid: "LEN40A9".into(),
+        id: None,
+        name: None,
+        primary: Some(true),
+    };
     HardwareProfile {
         os: Os::Linux,
         gpu: GpuInfo {
             vendor: "Intel".into(),
             model: "UHD Graphics 620".into(),
         },
-        display: DisplayInfo {
-            width: 1920,
-            height: 1080,
-            hdr_capable: false,
-            edid: "LEN40A9".into(),
-        },
+        display: display.clone(),
+        displays: vec![display],
         audio: AudioInfo {
             kind: "headphones".into(),
         },
