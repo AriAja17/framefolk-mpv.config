@@ -372,6 +372,8 @@ function render(): void {
         } else {
           answers.display_index = null;
         }
+        message = "";
+        messageError = false;
         step = 1;
       } catch (e) {
         message = String(e);

@@ -322,7 +322,14 @@ mod tests {
 
         let result = restore_backup_in(&dir, "mpv.conf.bak-20260101-000000-001");
 
-        assert!(result.is_err(), "restore must fail when backup fails");
+        // The failure must come from the safety backup step, not from the later
+        // rename (which would fail on a directory anyway): assert the exact
+        // message `restore_backup_in` returns in that case.
+        let err = result.expect_err("restore must fail when backup fails");
+        assert!(
+            err.contains("could not create a safety backup") && err.contains("restore aborted"),
+            "unexpected error: {err}"
+        );
         // The target was not overwritten or replaced.
         assert!(target.is_dir(), "target must still exist, untouched");
         assert_eq!(
