@@ -16,7 +16,10 @@ function read(rel) {
 
 function writeGenerated(rel, body) {
   const wantsHeader = !/\.json$/i.test(rel);
-  const full = !wantsHeader ? body : (body.startsWith('<!--') ? body : `${AUTO}\n${body}`);
+  // The public README must not reference internal canonical paths, so it
+  // gets a shorter header than the internal generated documents.
+  const header = rel === 'README.md' ? '<!-- AUTO-GENERATED. Do not edit manually. -->' : AUTO;
+  const full = !wantsHeader ? body : (body.startsWith('<!--') ? body : `${header}\n${body}`);
   const p = path.join(ROOT, rel);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   if (fs.existsSync(p) && fs.readFileSync(p, 'utf8') === full) return false;
@@ -73,6 +76,8 @@ function parseLocalization(md) {
 }
 
 function generateReadme(brand, product) {
+  const developer = brand['Maker/developer'] || 'AriLabs';
+  const repoUrl = brand['Repository URL'] || 'https://github.com/AriAja17/framefolk-mpv.config';
   return [
     `# ${brand.Name || 'Framefolk'}`,
     '',
@@ -80,29 +85,48 @@ function generateReadme(brand, product) {
     '',
     brand.Description || '',
     '',
+    `Developed by ${developer}.`,
+    '',
     '## What it does',
     '',
-    section(product, 'Summary') || 'See docs/canonical/PRODUCT.md.',
+    section(product, 'Summary') || 'A friendly setup companion for mpv.',
     '',
     '## Problem',
     '',
     section(product, 'Problem'),
     '',
-    '## Scope',
+    '## Features',
     '',
-    section(product, 'Scope'),
+    section(product, 'Features') || section(product, 'Scope'),
+    '',
+    '## Safety guarantees',
+    '',
+    section(product, 'Safety guarantees'),
+    '',
+    '## Install (Windows x64)',
+    '',
+    section(product, 'Install'),
+    '',
+    '## Build from source',
+    '',
+    section(product, 'Build from source'),
+    '',
+    '## Project layout',
+    '',
+    section(product, 'Project layout'),
+    '',
+    '## Contributing',
+    '',
+    section(product, 'Contributing'),
     '',
     '## Non-goals',
     '',
     section(product, 'Non-goals'),
     '',
-    '## Documentation',
+    '---',
     '',
-    '- [Documentation index](docs/generated/INDEX.md)',
-    '- [Generated rules](docs/generated/GENERATED_RULES.md)',
-    '- [Contributing](CONTRIBUTING.md)',
+    `Built by ${developer}. [Framefolk on GitHub](${repoUrl}).`,
     '',
-    'The tagline is temporary and lives only in `docs/canonical/BRAND.md`.',
   ].join('\n');
 }
 
