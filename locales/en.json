@@ -8,6 +8,7 @@
   "wizard.screen.title": "Is your screen HDR or SDR?",
   "wizard.screen.sdr": "Regular SDR",
   "wizard.screen.hdr": "HDR",
+  "wizard.screen.unknown": "Auto / not sure",
   "wizard.display.title": "Target display",
   "wizard.audio.title": "What do you use for listening?",
   "wizard.audio.headphones": "Headphones / IEM",

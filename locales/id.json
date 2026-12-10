@@ -8,6 +8,7 @@
   "wizard.screen.title": "Layarmu termasuk HDR atau SDR?",
   "wizard.screen.sdr": "SDR biasa",
   "wizard.screen.hdr": "HDR",
+  "wizard.screen.unknown": "Otomatis / tidak pasti",
   "wizard.display.title": "Layar target",
   "wizard.audio.title": "Kamu pakai apa untuk mendengar?",
   "wizard.audio.headphones": "Headphone / IEM",

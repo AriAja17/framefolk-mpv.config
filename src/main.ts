@@ -85,8 +85,8 @@ function topbar(): string {
         <div class="credit">${esc(t("app.developer"))}</div>
       </div>
       <div class="lang">
-        <button data-lang="id" class="${lang === "id" ? "active" : ""}">ID</button>
-        <button data-lang="en" class="${lang === "en" ? "active" : ""}">EN</button>
+        <button data-lang="id" class="${lang === "id" ? "active" : ""}" ${busy ? "disabled" : ""}>ID</button>
+        <button data-lang="en" class="${lang === "en" ? "active" : ""}" ${busy ? "disabled" : ""}>EN</button>
       </div>
     </div>`;
 }
@@ -171,6 +171,7 @@ function stepQuestions(): string {
     <select id="screen">
       <option value="sdr" ${answers.screen === "sdr" ? "selected" : ""}>${esc(t("wizard.screen.sdr"))}</option>
       <option value="hdr" ${answers.screen === "hdr" ? "selected" : ""}>${esc(t("wizard.screen.hdr"))}</option>
+      <option value="unknown" ${answers.screen === "unknown" ? "selected" : ""}>${esc(t("wizard.screen.unknown"))}</option>
     </select>
     ${displayOptions()}
 
@@ -223,7 +224,7 @@ function stepQuestions(): string {
     ${existingSection()}
 
     <div class="actions">
-      <button id="back" class="secondary">${esc(t("wizard.back"))}</button>
+      <button id="back" class="secondary" ${busy ? "disabled" : ""}>${esc(t("wizard.back"))}</button>
       <button id="next" class="primary" ${busy ? "disabled" : ""}>${esc(busy ? t("apply.working") : t("wizard.next"))}</button>
     </div>
     ${messageBlock()}`;
@@ -254,7 +255,7 @@ function stepPreview(): string {
     ${previewBlock(t("preview.mpv"), merged?.mpv_conf ?? config?.mpv_conf ?? "", "mpv")}
     ${previewBlock(t("preview.input"), merged?.input_conf ?? config?.input_conf ?? "", "input")}
     <div class="actions">
-      <button id="back" class="secondary">${esc(t("wizard.back"))}</button>
+      <button id="back" class="secondary" ${busy ? "disabled" : ""}>${esc(t("wizard.back"))}</button>
       <button id="download" class="secondary" ${busy ? "disabled" : ""}>${esc(t("preview.download"))}</button>
       <button id="apply" class="primary" ${busy ? "disabled" : ""}>${esc(busy ? t("apply.working") : t("apply.button"))}</button>
     </div>
@@ -398,6 +399,8 @@ function render(): void {
       try {
         config = await invoke("preview_config", { answers });
         merged = await invoke("preview_merged", { config });
+        message = "";
+        messageError = false;
         step = 2;
       } catch (e) {
         message = String(e);

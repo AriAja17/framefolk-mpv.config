@@ -182,7 +182,15 @@ pub fn restore_backup_in(dir: &Path, file: &str) -> Result<(), String> {
     let content = fs::read(&source).map_err(|e| e.to_string())?;
 
     // Never lose the current config: back it up before replacing it.
-    let _ = backup_file(&target);
+    // If the safety copy cannot be made, abort without touching the target.
+    if target.exists() {
+        backup_file(&target).ok_or_else(|| {
+            format!(
+                "could not create a safety backup of {}; restore aborted",
+                target.display()
+            )
+        })?;
+    }
     write_atomic_bytes(&target, &content)
 }
 
@@ -299,6 +307,28 @@ mod tests {
         assert!(list
             .iter()
             .any(|b| b.file != "mpv.conf.bak-20260101-000000-001"));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn restore_backup_fails_and_leaves_target_untouched_when_backup_cannot_be_made() {
+        let dir = temp_dir("restore-no-backup");
+        // The current target exists but cannot be copied: `mpv.conf` is a
+        // directory, so making the timestamped safety copy fails.
+        let target = dir.join("mpv.conf");
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("sentinel.txt"), "keep me").unwrap();
+        fs::write(dir.join("mpv.conf.bak-20260101-000000-001"), "older").unwrap();
+
+        let result = restore_backup_in(&dir, "mpv.conf.bak-20260101-000000-001");
+
+        assert!(result.is_err(), "restore must fail when backup fails");
+        // The target was not overwritten or replaced.
+        assert!(target.is_dir(), "target must still exist, untouched");
+        assert_eq!(
+            fs::read_to_string(target.join("sentinel.txt")).unwrap(),
+            "keep me"
+        );
         fs::remove_dir_all(&dir).ok();
     }
 
