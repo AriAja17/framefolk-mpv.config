@@ -1,7 +1,7 @@
 <!-- AUTO-GENERATED from docs/canonical/. Do not edit manually. -->
 # Framefolk
 
-> Great picture and sound, made simple.
+> Enjoy the best video quality for your device.
 
 A friendly setup companion for mpv.
 
